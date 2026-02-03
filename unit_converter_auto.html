@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Умный конвертер единиц измерения</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        
+        .input-section {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        
+        .controls {
+            margin-top: 15px;
+        }
+        
+        select, button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        button:hover {
+            background-color: #45a049;
+        }
+        
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #e8f5e8;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            display: none;
+        }
+        
+        .info {
+            background-color: #e7f3ff;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Умный конвертер единиц измерения</h1>
+        
+        <div class="info">
+            <p><strong>Как использовать:</strong> Введите значение с единицей измерения (например: 10km, 25°C, 5kg, 60km/h, 2L)</p>
+            <p>Поддерживаются: длина, масса, объем, температура, скорость</p>
+        </div>
+        
+        <div class="input-section">
+            <label for="inputValue">Введите значение с единицей измерения:</label>
+            <input type="text" id="inputValue" placeholder="Например: 10km, 25°C, 5kg...">
+            
+            <div class="controls">
+                <select id="targetUnit" disabled>
+                    <!-- Опции будут добавляться динамически -->
+                </select>
+                
+                <button onclick="convertAuto()" id="convertBtn" disabled>Конвертировать</button>
+            </div>
+        </div>
+        
+        <div id="result" class="result"></div>
+    </div>
+
+    <script>
+        // Словари единиц измерения
+        const units = {
+            length: {
+                mm: {name: "Миллиметры", factor: 0.001},
+                cm: {name: "Сантиметры", factor: 0.01},
+                m: {name: "Метры", factor: 1},
+                km: {name: "Километры", factor: 1000},
+                in: {name: "Дюймы", factor: 0.0254},
+                ft: {name: "Футы", factor: 0.3048},
+                yd: {name: "Ярды", factor: 0.9144},
+                mi: {name: "Мили", factor: 1609.34}
+            },
+            mass: {
+                mg: {name: "Миллиграммы", factor: 0.000001},
+                g: {name: "Граммы", factor: 0.001},
+                kg: {name: "Килограммы", factor: 1},
+                t: {name: "Тонны", factor: 1000},
+                oz: {name: "Унции", factor: 0.0283495},
+                lb: {name: "Фунты", factor: 0.453592}
+            },
+            volume: {
+                ml: {name: "Миллилитры", factor: 0.001},
+                l: {name: "Литры", factor: 1},
+                m3: {name: "Кубические метры", factor: 1000},
+                tsp: {name: "Чайные ложки", factor: 0.00492892},
+                tbsp: {name: "Столовые ложки", factor: 0.0147868},
+                floz: {name: "Жидкие унции", factor: 0.0295735},
+                cup: {name: "Чашки", factor: 0.24}, // приблизительно
+                pt: {name: "Пинты", factor: 0.473176},
+                qt: {name: "Кварты", factor: 0.946353},
+                gal: {name: "Галлоны", factor: 3.78541}
+            },
+            temperature: {
+                celsius: {name: "Цельсий"},
+                fahrenheit: {name: "Фаренгейт"},
+                kelvin: {name: "Кельвин"}
+            },
+            speed: {
+                mps: {name: "м/с", factor: 1},
+                kph: {name: "км/ч", factor: 0.277778},
+                mph: {name: "миль/ч", factor: 0.44704},
+                fps: {name: "фут/с", factor: 0.3048}
+            }
+        };
+
+        // Сопоставление единиц измерения с их типами
+        const unitTypes = {
+            // Длина
+            'mm': 'length', 'cm': 'length', 'm': 'length', 'km': 'length',
+            'in': 'length', 'ft': 'length', 'yd': 'length', 'mi': 'length',
+            
+            // Масса
+            'mg': 'mass', 'g': 'mass', 'kg': 'mass', 't': 'mass',
+            'oz': 'mass', 'lb': 'mass',
+            
+            // Объем
+            'ml': 'volume', 'l': 'volume', 'm3': 'volume',
+            'tsp': 'volume', 'tbsp': 'volume', 'floz': 'volume',
+            'cup': 'volume', 'pt': 'volume', 'qt': 'volume', 'gal': 'volume',
+            
+            // Температура
+            '°c': 'temperature', 'c': 'temperature', '°f': 'temperature', 
+            'f': 'temperature', 'k': 'temperature', '°k': 'temperature',
+            
+            // Скорость
+            'mps': 'speed', 'm/s': 'speed', 'km/h': 'speed', 'kph': 'speed',
+            'mph': 'speed', 'fps': 'speed', 'ft/s': 'speed'
+        };
+
+        // Функция для определения типа величины по введенному значению
+        function detectUnitType(input) {
+            // Приводим к нижнему регистру и убираем лишние пробелы
+            const normalized = input.toLowerCase().trim();
+            
+            // Ищем числовое значение и единицу измерения
+            const regex = /([\d.,]+)\s*([a-z°/]+)/i;
+            const match = normalized.match(regex);
+            
+            if (!match) return null;
+            
+            let value = parseFloat(match[1].replace(/,/g, '.'));
+            let unit = match[2];
+            
+            // Нормализуем единицу измерения
+            unit = unit.replace(/\//g, '').replace('°', '');
+            
+            // Проверяем, известна ли нам такая единица
+            if (unitTypes[unit]) {
+                return {
+                    value: value,
+                    unit: unit,
+                    type: unitTypes[unit],
+                    original: input
+                };
+            }
+            
+            // Проверяем сокращенные версии
+            for (const [key, type] of Object.entries(unitTypes)) {
+                if (key.startsWith(unit) || unit.startsWith(key)) {
+                    return {
+                        value: value,
+                        unit: key,
+                        type: type,
+                        original: input
+                    };
+                }
+            }
+            
+            return null;
+        }
+
+        // Обновляем список целевых единиц измерения
+        function updateTargetUnits(detected) {
+            const targetSelect = document.getElementById('targetUnit');
+            
+            // Очищаем текущие опции
+            targetSelect.innerHTML = '';
+            
+            // Получаем доступные единицы для данного типа
+            const availableUnits = units[detected.type];
+            
+            // Добавляем опции
+            for (const [unitKey, unitInfo] of Object.entries(availableUnits)) {
+                const option = document.createElement('option');
+                option.value = unitKey;
+                option.textContent = unitInfo.name + ' (' + unitKey + ')';
+                targetSelect.appendChild(option);
+            }
+            
+            // Выбираем ту же единицу, что и входная (если возможно)
+            if (availableUnits[detected.unit]) {
+                targetSelect.value = detected.unit;
+            }
+            
+            // Активируем селект и кнопку
+            targetSelect.disabled = false;
+            document.getElementById('convertBtn').disabled = false;
+        }
+
+        // Обработка ввода
+        document.getElementById('inputValue').addEventListener('input', function(e) {
+            const input = e.target.value.trim();
+            
+            if (input === '') {
+                document.getElementById('targetUnit').disabled = true;
+                document.getElementById('convertBtn').disabled = true;
+                return;
+            }
+            
+            const detected = detectUnitType(input);
+            
+            if (detected) {
+                updateTargetUnits(detected);
+                
+                // Сохраняем информацию о введенной величине
+                this.dataset.detected = JSON.stringify(detected);
+            } else {
+                document.getElementById('targetUnit').disabled = true;
+                document.getElementById('convertBtn').disabled = true;
+            }
+        });
+
+        // Конвертация
+        function convertAuto() {
+            const inputElement = document.getElementById('inputValue');
+            const detectedStr = inputElement.dataset.detected;
+            
+            if (!detectedStr) {
+                alert('Не удалось распознать единицу измерения');
+                return;
+            }
+            
+            const detected = JSON.parse(detectedStr);
+            const targetUnit = document.getElementById('targetUnit').value;
+            
+            let result;
+            
+            switch (detected.type) {
+                case 'length':
+                case 'mass':
+                case 'volume':
+                case 'speed':
+                    result = convertStandardUnits(detected, targetUnit);
+                    break;
+                    
+                case 'temperature':
+                    result = convertTemperature(detected, targetUnit);
+                    break;
+                    
+                default:
+                    alert('Неизвестный тип единицы измерения');
+                    return;
+            }
+            
+            // Отображение результата
+            const resultDiv = document.getElementById('result');
+            const sourceUnitInfo = units[detected.type][detected.unit];
+            const targetUnitInfo = units[detected.type][targetUnit];
+            
+            resultDiv.textContent = `${detected.value} ${sourceUnitInfo ? sourceUnitInfo.name : detected.unit} = ${result} ${targetUnitInfo ? targetUnitInfo.name : targetUnit}`;
+            resultDiv.style.display = 'block';
+        }
+
+        // Конвертация стандартных единиц (длина, масса, объем, скорость)
+        function convertStandardUnits(detected, targetUnit) {
+            const sourceUnitInfo = units[detected.type][detected.unit];
+            const targetUnitInfo = units[detected.type][targetUnit];
+            
+            // Преобразуем в базовую единицу (метр, грамм, литр, м/с)
+            const baseValue = detected.value * sourceUnitInfo.factor;
+            
+            // Преобразуем из базовой в целевую
+            const result = baseValue / targetUnitInfo.factor;
+            
+            return result.toFixed(6);
+        }
+
+        // Конвертация температуры
+        function convertTemperature(detected, targetUnit) {
+            let celsius;
+            
+            // Преобразуем во временно в градусы Цельсия
+            switch (detected.unit) {
+                case 'celsius':
+                case 'c':
+                    celsius = detected.value;
+                    break;
+                case 'fahrenheit':
+                case 'f':
+                    celsius = (detected.value - 32) * 5/9;
+                    break;
+                case 'kelvin':
+                case 'k':
+                    celsius = detected.value - 273.15;
+                    break;
+                default:
+                    celsius = detected.value;
+            }
+            
+            // Преобразуем из градусов Цельсия в целевую единицу
+            let result;
+            switch (targetUnit) {
+                case 'celsius':
+                case 'c':
+                    result = celsius;
+                    break;
+                case 'fahrenheit':
+                case 'f':
+                    result = (celsius * 9/5) + 32;
+                    break;
+                case 'kelvin':
+                case 'k':
+                    result = celsius + 273.15;
+                    break;
+                default:
+                    result = celsius;
+            }
+            
+            return result.toFixed(2);
+        }
+    </script>
+</body>
+</html>
